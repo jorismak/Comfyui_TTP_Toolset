@@ -82,6 +82,13 @@ class TTP_Image_Tile_Batch:
                 "image": ("IMAGE",),
                 "tile_width": ("INT", {"default": 1024, "min": 1}),
                 "tile_height": ("INT", {"default": 1024, "min": 1}),
+                "min_overlap_percent": ("FLOAT", {
+                    "default": 0.25, 
+                    "min": 0.0, 
+                    "max": 0.95, 
+                    "step": 0.05,
+                    "tooltip": "Minimum overlap between tiles as a percentage (0.25 = 25%)"
+                }),
             }
         }
 
@@ -91,24 +98,34 @@ class TTP_Image_Tile_Batch:
 
     CATEGORY = "TTP/Image"
 
-    def tile_image(self, image, tile_width=1024, tile_height=1024):
+    def tile_image(self, image, tile_width=1024, tile_height=1024, min_overlap_percent=0.25):
         image = tensor2pil(image.squeeze(0))
         img_width, img_height = image.size
 
         if img_width <= tile_width and img_height <= tile_height:
             return (pil2tensor(image), [(0, 0, img_width, img_height)], (img_width, img_height), (1, 1))
 
-        def calculate_step(size, tile_size):
+        def calculate_step(size, tile_size, min_overlap_percent):
             if size <= tile_size:
                 return 1, 0
-            else:
-                num_tiles = (size + tile_size - 1) // tile_size
-                overlap = (num_tiles * tile_size - size) // (num_tiles - 1)
-                step = tile_size - overlap
-                return num_tiles, step
+            
+            # Calculate minimum overlap
+            min_overlap = tile_size * min_overlap_percent
+            max_step = tile_size - min_overlap
+            
+            # Calculate number of tiles needed
+            num_tiles = int(np.ceil((size - tile_size) / max_step))
+            
+            # Ensure at least 2 tiles if we need overlap
+            if num_tiles < 2:
+                num_tiles = 2
+            
+            step = (size - tile_size) / (num_tiles - 1)
+                
+            return num_tiles, int(step)
 
-        num_cols, step_x = calculate_step(img_width, tile_width)
-        num_rows, step_y = calculate_step(img_height, tile_height)
+        num_cols, step_x = calculate_step(img_width, tile_width, min_overlap_percent)
+        num_rows, step_y = calculate_step(img_height, tile_height, min_overlap_percent)
 
         tiles = []
         positions = []
