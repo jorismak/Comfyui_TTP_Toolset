@@ -109,21 +109,18 @@ class TTP_Image_Tile_Batch:
             if size <= tile_size:
                 return 1, 0
             
-            # Calculate minimum overlap in pixels
-            min_overlap_pixels = int(tile_size * min_overlap_percent)
-            
-            # Calculate maximum step size (tile_size - minimum overlap)
-            max_step = tile_size - min_overlap_pixels
+            # Calculate minimum overlap
+            min_overlap = tile_size * min_overlap_percent
+            max_step = tile_size - min_overlap
             
             # Calculate number of tiles needed
-            # Formula: num_tiles = ceil((size - tile_size) / max_step) + 1
-            num_tiles = int(np.ceil((size - tile_size) / max_step)) + 1
+            num_tiles = int(np.ceil((size - tile_size) / max_step))
             
-            # Calculate actual step size to fit exactly
-            if num_tiles > 1:
-                step = (size - tile_size) / (num_tiles - 1)
-            else:
-                step = 0
+            # Ensure at least 2 tiles if we need overlap
+            if num_tiles < 2:
+                num_tiles = 2
+            
+            step = (size - tile_size) / (num_tiles - 1)
                 
             return num_tiles, int(step)
 
